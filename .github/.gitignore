@@ -1,0 +1,10 @@
+# Symlinked from prompt-engineering repo - ignored locally
+/agents/compiler.agent.md
+/agents/designer.agent.md
+/agents/implementer.agent.md
+/agents/orchestrator.agent.md
+/agents/researcher.agent.md
+/agents/kernel
+/feedback
+/lib
+/.source
