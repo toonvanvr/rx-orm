@@ -1,6 +1,6 @@
 import { BehaviorSubject, filter, map, Observable, share } from 'rxjs'
 import { nil } from '../constants/nil.js'
-import { isNil, isNotNil } from '../constants/nil.utils.js'
+import { isNotNil } from '../constants/nil.utils.js'
 
 export class RxAttribute<T> {
   readonly #value = new BehaviorSubject<T | nil>(nil)
@@ -41,7 +41,7 @@ export class RxAttribute<T> {
   get isSet(): Observable<boolean> {
     let isSet = this.#cachedIsSet?.deref()
     if (isSet === undefined) {
-      isSet = this.#value.pipe(map(isNil), share())
+      isSet = this.#value.pipe(map(isNotNil), share())
       this.#cachedIsSet = new WeakRef(isSet)
     }
     return isSet

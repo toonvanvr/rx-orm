@@ -2,29 +2,58 @@ import { Observable, combineLatest, map } from 'rxjs'
 import { TypedProxy } from '../../utils/typed-proxy.js'
 import { nil } from '../constants/nil.js'
 import { RxAttribute } from './rx-attribute.class.js'
-import type { RxModelOptions } from './rx-model.types.js'
+import type { RxModelAttributeInput, RxModelOptions } from './rx-model.types.js'
 
 export class RxModel<Attrs extends Record<PropertyKey, any>> {
+  readonly #attributesTarget: { [K in keyof Attrs]?: RxAttribute<Attrs[K]> } =
+    {}
+
   public readonly attributes = new TypedProxy<
     { [K in keyof Attrs]: RxAttribute<Attrs[K]> },
     { [K in keyof Attrs]?: RxAttribute<Attrs[K]> }
-  >(
-    {},
-    {
-      get(target, key: keyof Attrs) {
-        target[key] ??= new RxAttribute()
-      },
+  >(this.#attributesTarget, {
+    get(target, key: keyof Attrs) {
+      if (target[key] === undefined) {
+        target[key] = new RxAttribute<Attrs[typeof key]>()
+      }
+      return target[key]
     },
-  )
+    set(target, key: keyof Attrs, value): boolean {
+      if (value instanceof RxAttribute) {
+        target[key] = value as RxAttribute<Attrs[typeof key]>
+        return true
+      }
+
+      const attribute = target[key] ?? new RxAttribute<Attrs[typeof key]>()
+      attribute.setValue(value as Attrs[typeof key])
+      target[key] = attribute
+      return true
+    },
+  })
 
   #cachedRawValues?: WeakRef<{ [K in keyof Attrs]: Observable<Attrs[K] | nil> }>
   #cachedValues?: WeakRef<{ [K in keyof Attrs]: Observable<Attrs[K]> }>
   #cachedRawValue?: WeakRef<Observable<{ [K in keyof Attrs]: Attrs[K] | nil }>>
   #cachedValue?: WeakRef<Observable<Attrs>>
 
-  constructor({ attributes = {} }: RxModelOptions<Attrs>) {
-    this.attributes = attributes as {
-      [K in keyof Attrs]: RxAttribute<Attrs[K]>
+  constructor({ attributes = {} }: RxModelOptions<Attrs> = {}) {
+    this.#assignAttributes(attributes)
+  }
+
+  #assignAttributes(attributes: RxModelAttributeInput<Attrs>) {
+    for (const key of Reflect.ownKeys(attributes) as Array<keyof Attrs>) {
+      const value = attributes[key]
+      if ((value as unknown) instanceof RxAttribute) {
+        throw new TypeError(
+          'RxModel constructor only accepts raw attribute values. Assign RxAttribute instances via model.attributes instead.',
+        )
+      }
+
+      if (key in attributes) {
+        const attribute = new RxAttribute<Attrs[typeof key]>()
+        attribute.setValue(value as Attrs[typeof key])
+        this.#attributesTarget[key] = attribute
+      }
     }
   }
 
@@ -40,7 +69,6 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
           key: keyof Attrs,
           receiver,
         ): Observable<Attrs[typeof key] | nil> {
-          console.log({ target, key, receiver, 'target[key]': target[key] })
           return target[key].rawValue
         },
       })
@@ -58,6 +86,10 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
       >(this.attributes, {
         get(target, key: keyof Attrs): Observable<Attrs[typeof key]> {
           return target[key].value
+        },
+        set(target, key: keyof Attrs, value): boolean {
+          target[key].setValue(value as Attrs[typeof key])
+          return true
         },
       })
       this.#cachedValues = new WeakRef(values)
@@ -89,5 +121,24 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
       this.#cachedValue = new WeakRef(value)
     }
     return value
+  }
+
+  set value(nextValue: Partial<Attrs>) {
+    const keys = new Set<keyof Attrs>(
+      Reflect.ownKeys(nextValue) as Array<keyof Attrs>,
+    )
+
+    for (const key of Reflect.ownKeys(this.#attributesTarget) as Array<
+      keyof Attrs
+    >) {
+      if (!keys.has(key)) {
+        this.#attributesTarget[key]?.clear()
+      }
+    }
+
+    for (const key of keys) {
+      const attribute = this.attributes[key]
+      attribute.setValue(nextValue[key] as Attrs[typeof key])
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { nil } from './nil.js'
 
-export function isNil<T>(value: T | nil): value is T {
+export function isNil<T>(value: T | nil): value is nil {
   return value === nil
 }
 

@@ -1,5 +1,7 @@
-import { RxAttribute } from './rx-attribute.class.js'
+export type RxModelAttributeInput<Attrs extends Record<PropertyKey, any>> = {
+  [K in keyof Attrs]?: Attrs[K]
+}
 
 export interface RxModelOptions<Attrs extends Record<PropertyKey, any>> {
-  attributes: Partial<Attrs>
+  attributes?: RxModelAttributeInput<Attrs>
 }
