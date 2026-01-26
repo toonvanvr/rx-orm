@@ -43,12 +43,6 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
   #assignAttributes(attributes: RxModelAttributeInput<Attrs>) {
     for (const key of Reflect.ownKeys(attributes) as Array<keyof Attrs>) {
       const value = attributes[key]
-      if ((value as unknown) instanceof RxAttribute) {
-        throw new TypeError(
-          'RxModel constructor only accepts raw attribute values. Assign RxAttribute instances via model.attributes instead.',
-        )
-      }
-
       if (key in attributes) {
         const attribute = new RxAttribute<Attrs[typeof key]>()
         attribute.setValue(value as Attrs[typeof key])
