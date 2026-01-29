@@ -25,11 +25,12 @@ seededUser.values.name.subscribe((value) =>
   console.log('seededUser name value', value),
 )
 
-seededUser.attributes.name.setValue('Toon Updated')
+seededUser.attributes.name.value = 'Toon Updated'
 seededUser.value = { name: undefined }
+seededUser.values.name = 'Final Name'
 
 const existingAttribute = new RxAttribute<string>()
-existingAttribute.setValue('Existing Name')
+existingAttribute.value = 'Existing Name'
 
 const attributedUser = new Rx.Model<{ name: string }>({})
 attributedUser.attributes.name = existingAttribute

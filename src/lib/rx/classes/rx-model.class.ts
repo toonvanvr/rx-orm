@@ -25,7 +25,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
       }
 
       const attribute = target[key] ?? new RxAttribute<Attrs[typeof key]>()
-      attribute.setValue(value as Attrs[typeof key])
+      attribute.value = value as Attrs[typeof key]
       target[key] = attribute
       return true
     },
@@ -45,7 +45,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
       const value = attributes[key]
       if (key in attributes) {
         const attribute = new RxAttribute<Attrs[typeof key]>()
-        attribute.setValue(value as Attrs[typeof key])
+        attribute.value = value as Attrs[typeof key]
         this.#attributesTarget[key] = attribute
       }
     }
@@ -82,7 +82,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
           return target[key].value
         },
         set(target, key: keyof Attrs, value): boolean {
-          target[key].setValue(value as Attrs[typeof key])
+          target[key].value = value as Attrs[typeof key]
           return true
         },
       })
@@ -132,7 +132,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
 
     for (const key of keys) {
       const attribute = this.attributes[key]
-      attribute.setValue(nextValue[key] as Attrs[typeof key])
+      attribute.value = nextValue[key] as Attrs[typeof key]
     }
   }
 }

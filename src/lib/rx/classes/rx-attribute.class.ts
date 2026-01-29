@@ -47,7 +47,7 @@ export class RxAttribute<T> {
     return isSet
   }
 
-  setValue(value: T) {
+  set value(value: T) {
     this.#value.next(value)
   }
 

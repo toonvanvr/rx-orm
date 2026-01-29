@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { firstValueFrom } from 'rxjs'
-import { nil } from '../../constants/nil.js'
-import { RxAttribute } from '../rx-attribute.class.js'
-import { RxModel } from '../rx-model.js'
-import { collect$ } from './rx-test-utils.js'
+import { nil } from '../constants/nil.js'
+import { RxAttribute } from './rx-attribute.class.js'
+import { RxModel } from './rx-model.class.js'
+import { collect$ } from '../../utils/test.js'
 
 describe('RxModel', () => {
   it('attributes returns RxAttribute instances (lazy creation)', () => {
@@ -19,7 +19,11 @@ describe('RxModel', () => {
   it('attributes setter accepts raw values', async () => {
     const model = new RxModel<{ age: number }>()
 
-    Reflect.set(model.attributes as unknown as Record<string, unknown>, 'age', 42)
+    Reflect.set(
+      model.attributes as unknown as Record<string, unknown>,
+      'age',
+      42,
+    )
 
     const value = await firstValueFrom(model.rawValues.age)
     expect(value).toBe(42)
@@ -29,7 +33,7 @@ describe('RxModel', () => {
     const model = new RxModel<{ age: number }>()
     const attr = new RxAttribute<number>()
 
-    attr.setValue(18)
+    attr.value = 18
     model.attributes.age = attr
 
     expect(model.attributes.age).toBe(attr)
@@ -46,8 +50,8 @@ describe('RxModel', () => {
 
   it('constructor rejects RxAttribute inputs (type-level)', () => {
     if (false) {
-      // @ts-expect-error RxModelOptions should not accept RxAttribute inputs
       new RxModel<{ a: number }>({
+        // @ts-expect-error RxModelOptions should not accept RxAttribute inputs
         attributes: { a: new RxAttribute<number>() },
       })
     }
@@ -57,7 +61,7 @@ describe('RxModel', () => {
     const model = new RxModel<{ a: number }>()
 
     const rawValuesPromise = collect$(model.rawValues.a, 2)
-    model.attributes.a.setValue(7)
+    model.attributes.a.value = 7
 
     await expect(rawValuesPromise).resolves.toEqual([nil, 7])
   })
@@ -66,7 +70,7 @@ describe('RxModel', () => {
     const model = new RxModel<{ a: number }>()
 
     const valuePromise = firstValueFrom(model.values.a)
-    model.attributes.a.setValue(7)
+    model.attributes.a.value = 7
 
     await expect(valuePromise).resolves.toBe(7)
   })
@@ -85,7 +89,7 @@ describe('RxModel', () => {
     const model = new RxModel<{ a: number; b: string }>()
 
     void model.attributes.b
-    model.attributes.a.setValue(1)
+    model.attributes.a.value = 1
 
     const rawValue = await firstValueFrom(model.rawValue)
 
@@ -97,7 +101,7 @@ describe('RxModel', () => {
     const model = new RxModel<{ a: number; b: string }>()
 
     void model.attributes.b
-    model.attributes.a.setValue(1)
+    model.attributes.a.value = 1
 
     await expect(firstValueFrom(model.value)).resolves.toEqual({ a: 1 })
   })
@@ -107,8 +111,8 @@ describe('RxModel', () => {
 
     const bValuesPromise = collect$(model.rawValues.b, 3)
 
-    model.attributes.a.setValue(1)
-    model.attributes.b.setValue('x')
+    model.attributes.a.value = 1
+    model.attributes.b.value = 'x'
     model.value = { a: 2 }
 
     await expect(bValuesPromise).resolves.toEqual([nil, 'x', nil])
