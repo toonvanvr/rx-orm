@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { firstValueFrom } from 'rxjs'
+import { firstValueFrom, of } from 'rxjs'
 import { nil } from '../constants/nil.js'
 import { RxAttribute } from './rx-attribute.class.js'
 import { RxModel } from './rx-model.class.js'
@@ -98,7 +98,7 @@ describe('RxModel', () => {
   })
 
   it('value omits nil entries', async () => {
-    const model = new RxModel<{ a: number; b: string }>()
+    const model = new RxModel<{ a: number; b?: string }>()
 
     void model.attributes.b
     model.attributes.a.value = 1
@@ -107,12 +107,12 @@ describe('RxModel', () => {
   })
 
   it('value setter clears omitted keys', async () => {
-    const model = new RxModel<{ a: number; b: string }>()
+    const model = new RxModel<{ a: number; b?: string }>()
 
-    const bValuesPromise = collect$(model.rawValues.b, 3)
+    const bValuesPromise = collect$(model.rawValues.b!, 3)
 
     model.attributes.a.value = 1
-    model.attributes.b.value = 'x'
+    model.attributes.b!.value = 'x'
     model.value = { a: 2 }
 
     await expect(bValuesPromise).resolves.toEqual([nil, 'x', nil])
@@ -126,5 +126,37 @@ describe('RxModel', () => {
     expect(model.values).toBe(model.values)
     expect(model.rawValue).toBe(model.rawValue)
     expect(model.value).toBe(model.value)
+  })
+
+  it('should not expose "schedule" in ownKeys when implicitly created (transient)', () => {
+    type User = { id: number; name: string }
+    const model = new RxModel<User>()
+
+    // Pass attributes proxy to RxJS of()
+    // This triggers the introspection that looks for 'schedule'
+    of(model.attributes).subscribe()
+
+    // It implicitly creates the attribute
+    // But it should be transient, so not in ownKeys
+    const keys = Reflect.ownKeys(model.attributes) as string[]
+    expect(keys).not.toContain('schedule')
+  })
+
+  it('should include "schedule" in rawValue if explicitly set', async () => {
+    const model = new RxModel<any>()
+    // Explicitly set value, making it non-transient
+    model.attributes.schedule!.value = 'foo'
+
+    const rawValue = await firstValueFrom(model.rawValue)
+    expect(rawValue).toHaveProperty('schedule', 'foo')
+  })
+
+  it('should NOT include "schedule" in r  awValue if implicitly accessed by RxJS', async () => {
+    const model = new RxModel<any>()
+    // Triggers 'schedule' access (implicit creation)
+    of(model.attributes).subscribe()
+
+    const rawValue = await firstValueFrom(model.rawValue)
+    expect(rawValue).not.toHaveProperty('schedule')
   })
 })

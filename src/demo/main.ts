@@ -26,8 +26,8 @@ seededUser.values.name.subscribe((value) =>
 )
 
 seededUser.attributes.name.value = 'Toon Updated'
-seededUser.value = { name: undefined }
-seededUser.values.name = 'Final Name'
+seededUser.values.name = undefined
+seededUser.attributes.name.value = 'Final Name'
 
 const existingAttribute = new RxAttribute<string>()
 existingAttribute.value = 'Existing Name'

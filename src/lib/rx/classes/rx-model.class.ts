@@ -1,4 +1,4 @@
-import { Observable, combineLatest, map } from 'rxjs'
+import { Observable, combineLatest, defaultIfEmpty, map } from 'rxjs'
 import { TypedProxy } from '../../utils/typed-proxy.js'
 import { nil } from '../constants/nil.js'
 import { RxAttribute } from './rx-attribute.class.js'
@@ -13,9 +13,11 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
     { [K in keyof Attrs]?: RxAttribute<Attrs[K]> }
   >(this.#attributesTarget, {
     get(target, key: keyof Attrs) {
-      if (target[key] === undefined) {
-        target[key] = new RxAttribute<Attrs[typeof key]>()
+      if (target[key] !== undefined) {
+        return target[key]
       }
+
+      target[key] = new RxAttribute<Attrs[typeof key]>()
       return target[key]
     },
     set(target, key: keyof Attrs, value): boolean {
@@ -28,6 +30,12 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
       attribute.value = value as Attrs[typeof key]
       target[key] = attribute
       return true
+    },
+    ownKeys(target) {
+      return Reflect.ownKeys(target).filter((key) => {
+        const attribute = target[key as keyof Attrs]
+        return attribute instanceof RxAttribute && !attribute.isTransient
+      })
     },
   })
 
@@ -63,7 +71,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
           key: keyof Attrs,
           receiver,
         ): Observable<Attrs[typeof key] | nil> {
-          return target[key].rawValue
+          return target[key]?.rawValue
         },
       })
       this.#cachedRawValues = new WeakRef(rawValues)
@@ -79,7 +87,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
         typeof this.attributes
       >(this.attributes, {
         get(target, key: keyof Attrs): Observable<Attrs[typeof key]> {
-          return target[key].value
+          return target[key]?.value
         },
         set(target, key: keyof Attrs, value): boolean {
           target[key].value = value as Attrs[typeof key]
@@ -104,6 +112,7 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
     let value = this.#cachedValue?.deref()
     if (value === undefined) {
       value = combineLatest(this.rawValues).pipe(
+        defaultIfEmpty({}),
         map((rawValues) => {
           return Object.fromEntries(
             Object.entries(rawValues).filter(

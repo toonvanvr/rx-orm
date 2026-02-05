@@ -5,6 +5,17 @@ import { isNotNil } from '../constants/nil.utils.js'
 export class RxAttribute<T> {
   readonly #value = new BehaviorSubject<T | nil>(nil)
   readonly #dirty = new BehaviorSubject<boolean | nil>(nil)
+  #isTransient = true
+
+  constructor(value?: T) {
+    if (value !== undefined && value !== nil) {
+      this.value = value
+    }
+  }
+
+  get isTransient(): boolean {
+    return this.#isTransient
+  }
 
   #cachedRawValue?: WeakRef<Observable<T | nil>>
   #cachedValue?: WeakRef<Observable<T>>
@@ -48,6 +59,7 @@ export class RxAttribute<T> {
   }
 
   set value(value: T) {
+    this.#isTransient = false
     this.#value.next(value)
   }
 

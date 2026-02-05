@@ -1,4 +1,4 @@
-export { RxAssociation as Association } from './classes/rx-association.class.js'
+// export { RxAssociation as Association } from './classes/rx-association.class.js'
 export { RxAttribute as Attribute } from './classes/rx-attribute.class.js'
 export { type RxAttributeOptions } from './classes/rx-attribute.class.types.js'
 export { RxModel as Model } from './classes/rx-model.class.js'

@@ -38,5 +38,6 @@
     "moduleDetection": "force",
     "skipLibCheck": true,
     
-  }
+  },
+  "exclude": ["test_combine.ts"]
 }
