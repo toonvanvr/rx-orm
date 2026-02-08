@@ -22,7 +22,7 @@ export class RxAttribute<T> {
   #cachedDirty?: WeakRef<Observable<boolean>>
   #cachedIsSet?: WeakRef<Observable<boolean>>
 
-  get rawValue(): Observable<T | nil> {
+  get rawValue$(): Observable<T | nil> {
     let value = this.#cachedRawValue?.deref()
     if (value === undefined) {
       value = this.#value.asObservable()
@@ -31,7 +31,7 @@ export class RxAttribute<T> {
     return value
   }
 
-  get value(): Observable<T> {
+  get value$(): Observable<T> {
     let value = this.#cachedValue?.deref()
     if (value === undefined) {
       value = this.#value.pipe(filter(isNotNil), share())
@@ -40,7 +40,7 @@ export class RxAttribute<T> {
     return value
   }
 
-  get dirty(): Observable<boolean> {
+  get dirty$(): Observable<boolean> {
     let dirty = this.#cachedDirty?.deref()
     if (dirty === undefined) {
       dirty = this.#dirty.pipe(filter(isNotNil), share())
@@ -49,13 +49,27 @@ export class RxAttribute<T> {
     return dirty
   }
 
-  get isSet(): Observable<boolean> {
+  get isSet$(): Observable<boolean> {
     let isSet = this.#cachedIsSet?.deref()
     if (isSet === undefined) {
       isSet = this.#value.pipe(map(isNotNil), share())
       this.#cachedIsSet = new WeakRef(isSet)
     }
     return isSet
+  }
+
+  get rawValue(): T | nil {
+    return this.#value.getValue()
+  }
+
+  get value(): T {
+    const val = this.#value.getValue()
+    if (val === nil) {
+      throw new Error('Attribute value is not set')
+    } else {
+      this.#isTransient = false // TODO: necessary?
+      return val
+    }
   }
 
   set value(value: T) {

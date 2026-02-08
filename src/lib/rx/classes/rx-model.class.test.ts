@@ -25,7 +25,7 @@ describe('RxModel', () => {
       42,
     )
 
-    const value = await firstValueFrom(model.rawValues.age)
+    const value = await firstValueFrom(model.rawValues$.age)
     expect(value).toBe(42)
   })
 
@@ -44,8 +44,10 @@ describe('RxModel', () => {
       attributes: { a: 1, b: 'x' },
     })
 
-    await expect(firstValueFrom(model.rawValues.a)).resolves.toBe(1)
-    await expect(firstValueFrom(model.rawValues.b)).resolves.toBe('x')
+    expect(model.rawValues.a).toBe(1)
+    expect(model.rawValues.b).toBe('x')
+    await expect(firstValueFrom(model.rawValues$.a)).resolves.toBe(1)
+    await expect(firstValueFrom(model.rawValues$.b)).resolves.toBe('x')
   })
 
   it('constructor rejects RxAttribute inputs (type-level)', () => {
@@ -57,75 +59,89 @@ describe('RxModel', () => {
     }
   })
 
-  it('rawValues exposes per-attribute rawValue streams', async () => {
+  it('rawValues$ exposes per-attribute rawValue streams', async () => {
     const model = new RxModel<{ a: number }>()
 
-    const rawValuesPromise = collect$(model.rawValues.a, 2)
+    const rawValuesPromise = collect$(model.rawValues$.a, 2)
     model.attributes.a.value = 7
 
     await expect(rawValuesPromise).resolves.toEqual([nil, 7])
   })
 
-  it('values exposes per-attribute value streams', async () => {
+  it('values$ exposes per-attribute value streams', async () => {
     const model = new RxModel<{ a: number }>()
 
-    const valuePromise = firstValueFrom(model.values.a)
+    const valuePromise = firstValueFrom(model.values$.a)
     model.attributes.a.value = 7
 
     await expect(valuePromise).resolves.toBe(7)
   })
 
-  it('values proxy setter writes to attribute', async () => {
+  it('values (sync) proxy setter writes to attribute', async () => {
     const model = new RxModel<{ a: number }>()
 
-    const valuePromise = firstValueFrom(model.values.a)
-    Reflect.set(model.values as unknown as Record<string, unknown>, 'a', 9)
+    const valuePromise = firstValueFrom(model.values$.a)
+    model.values.a = 9
 
     await expect(valuePromise).resolves.toBe(9)
-    await expect(firstValueFrom(model.rawValues.a)).resolves.toBe(9)
+    await expect(firstValueFrom(model.rawValues$.a)).resolves.toBe(9)
+    expect(model.values.a).toBe(9)
   })
 
-  it('rawValue includes nil entries', async () => {
+  it('rawValue$ includes nil entries', async () => {
     const model = new RxModel<{ a: number; b: string }>()
 
     void model.attributes.b
     model.attributes.a.value = 1
 
-    const rawValue = await firstValueFrom(model.rawValue)
+    const rawValue = await firstValueFrom(model.rawValue$)
 
     expect(rawValue.a).toBe(1)
-    expect(rawValue.b).toBe(nil)
+    expect(rawValue.b).toBeUndefined()
   })
 
-  it('value omits nil entries', async () => {
+  it('value$ omits nil entries', async () => {
     const model = new RxModel<{ a: number; b?: string }>()
 
     void model.attributes.b
     model.attributes.a.value = 1
 
-    await expect(firstValueFrom(model.value)).resolves.toEqual({ a: 1 })
+    await expect(firstValueFrom(model.value$)).resolves.toEqual({ a: 1 })
+  })
+
+  it('value (sync) omits nil entries', () => {
+    const model = new RxModel<{ a: number; b?: string }>()
+
+    void model.attributes.b
+    model.attributes.a.value = 1
+
+    expect(model.value).toEqual({ a: 1 })
   })
 
   it('value setter clears omitted keys', async () => {
     const model = new RxModel<{ a: number; b?: string }>()
 
-    const bValuesPromise = collect$(model.rawValues.b!, 3)
+    const bValuesPromise = collect$(model.rawValues$.b!, 3)
 
     model.attributes.a.value = 1
     model.attributes.b!.value = 'x'
     model.value = { a: 2 }
 
     await expect(bValuesPromise).resolves.toEqual([nil, 'x', nil])
-    await expect(firstValueFrom(model.value)).resolves.toEqual({ a: 2 })
+    await expect(firstValueFrom(model.value$)).resolves.toEqual({ a: 2 })
+    expect(model.value).toEqual({ a: 2 })
   })
 
-  it('rawValues/values/value/rawValue are stable within a tick', () => {
+  it('cached properties are stable within a tick', () => {
     const model = new RxModel<{ a: number }>()
+
+    expect(model.rawValues$).toBe(model.rawValues$)
+    expect(model.values$).toBe(model.values$)
+    expect(model.rawValue$).toBe(model.rawValue$)
+    expect(model.value$).toBe(model.value$)
 
     expect(model.rawValues).toBe(model.rawValues)
     expect(model.values).toBe(model.values)
-    expect(model.rawValue).toBe(model.rawValue)
-    expect(model.value).toBe(model.value)
   })
 
   it('should not expose "schedule" in ownKeys when implicitly created (transient)', () => {
@@ -142,21 +158,21 @@ describe('RxModel', () => {
     expect(keys).not.toContain('schedule')
   })
 
-  it('should include "schedule" in rawValue if explicitly set', async () => {
+  it('should include "schedule" in rawValue$ if explicitly set', async () => {
     const model = new RxModel<any>()
     // Explicitly set value, making it non-transient
     model.attributes.schedule!.value = 'foo'
 
-    const rawValue = await firstValueFrom(model.rawValue)
+    const rawValue = await firstValueFrom(model.rawValue$)
     expect(rawValue).toHaveProperty('schedule', 'foo')
   })
 
-  it('should NOT include "schedule" in r  awValue if implicitly accessed by RxJS', async () => {
+  it('should NOT include "schedule" in rawValue$ if implicitly accessed by RxJS', async () => {
     const model = new RxModel<any>()
     // Triggers 'schedule' access (implicit creation)
     of(model.attributes).subscribe()
 
-    const rawValue = await firstValueFrom(model.rawValue)
+    const rawValue = await firstValueFrom(model.rawValue$)
     expect(rawValue).not.toHaveProperty('schedule')
   })
 })

@@ -18,10 +18,10 @@ console.log(
 const seededUser = new Rx.Model<{ name: string | undefined; age?: number }>({
   attributes: { name: 'Toon', age: 25 },
 })
-seededUser.rawValue.subscribe((value) =>
+seededUser.rawValue$.subscribe((value) =>
   console.log('seededUser rawValue', value),
 )
-seededUser.values.name.subscribe((value) =>
+seededUser.values$.name.subscribe((value) =>
   console.log('seededUser name value', value),
 )
 
@@ -34,10 +34,10 @@ existingAttribute.value = 'Existing Name'
 
 const attributedUser = new Rx.Model<{ name: string }>({})
 attributedUser.attributes.name = existingAttribute
-attributedUser.values.name.subscribe((value) =>
+attributedUser.values$.name.subscribe((value) =>
   console.log('attributedUser name value', value),
 )
-attributedUser.attributes.name.isSet.subscribe((value) =>
+attributedUser.attributes.name.isSet$.subscribe((value) =>
   console.log('attributedUser name isSet', value),
 )
 attributedUser.attributes.name.clear()

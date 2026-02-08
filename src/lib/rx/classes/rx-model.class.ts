@@ -1,4 +1,4 @@
-import { Observable, combineLatest, defaultIfEmpty, map } from 'rxjs'
+import { Observable, combineLatest, defaultIfEmpty, map, of } from 'rxjs'
 import { TypedProxy } from '../../utils/typed-proxy.js'
 import { nil } from '../constants/nil.js'
 import { RxAttribute } from './rx-attribute.class.js'
@@ -39,10 +39,15 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
     },
   })
 
-  #cachedRawValues?: WeakRef<{ [K in keyof Attrs]: Observable<Attrs[K] | nil> }>
-  #cachedValues?: WeakRef<{ [K in keyof Attrs]: Observable<Attrs[K]> }>
-  #cachedRawValue?: WeakRef<Observable<{ [K in keyof Attrs]: Attrs[K] | nil }>>
-  #cachedValue?: WeakRef<Observable<Attrs>>
+  #cachedRawValues$?: WeakRef<{
+    [K in keyof Attrs]: Observable<Attrs[K] | nil>
+  }>
+  #cachedValues$?: WeakRef<{ [K in keyof Attrs]: Observable<Attrs[K]> }>
+  #cachedRawValue$?: WeakRef<Observable<{ [K in keyof Attrs]: Attrs[K] | nil }>>
+  #cachedValue$?: WeakRef<Observable<Attrs>>
+
+  #cachedRawValues?: WeakRef<{ [K in keyof Attrs]: Attrs[K] | nil }>
+  #cachedValues?: WeakRef<{ [K in keyof Attrs]: Attrs[K] }>
 
   constructor({ attributes = {} }: RxModelOptions<Attrs> = {}) {
     this.#assignAttributes(attributes)
@@ -59,8 +64,8 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
     }
   }
 
-  get rawValues(): { [K in keyof Attrs]: Observable<Attrs[K] | nil> } {
-    let rawValues = this.#cachedRawValues?.deref()
+  get rawValues$(): { [K in keyof Attrs]: Observable<Attrs[K] | nil> } {
+    let rawValues = this.#cachedRawValues$?.deref()
     if (rawValues === undefined) {
       rawValues = new TypedProxy<
         { [K in keyof Attrs]: Observable<Attrs[K]> },
@@ -71,6 +76,71 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
           key: keyof Attrs,
           receiver,
         ): Observable<Attrs[typeof key] | nil> {
+          return target[key]?.rawValue$
+        },
+      })
+      this.#cachedRawValues$ = new WeakRef(rawValues)
+    }
+    return rawValues
+  }
+
+  get values$(): { [K in keyof Attrs]: Observable<Attrs[K]> } {
+    let values = this.#cachedValues$?.deref()
+    if (values === undefined) {
+      values = new TypedProxy<
+        { [K in keyof Attrs]: Observable<Attrs[K]> },
+        typeof this.attributes
+      >(this.attributes, {
+        get(target, key: keyof Attrs): Observable<Attrs[typeof key]> {
+          return target[key]?.value$
+        },
+        set(target, key: keyof Attrs, value): boolean {
+          target[key].value = value as Attrs[typeof key]
+          return true
+        },
+      })
+      this.#cachedValues$ = new WeakRef(values)
+    }
+    return values
+  }
+
+  get rawValue$(): Observable<{ [K in keyof Attrs]: Attrs[K] | nil }> {
+    let rawValue = this.#cachedRawValue$?.deref()
+    if (rawValue === undefined) {
+      rawValue = combineLatest(this.rawValues$).pipe(
+        defaultIfEmpty({} as { [K in keyof Attrs]: Attrs[K] | nil }),
+      )
+      this.#cachedRawValue$ = new WeakRef(rawValue)
+    }
+    return rawValue
+  }
+
+  get value$(): Observable<Attrs> {
+    let value = this.#cachedValue$?.deref()
+    if (value === undefined) {
+      value = combineLatest(this.rawValues$).pipe(
+        defaultIfEmpty({}),
+        map((rawValues) => {
+          return Object.fromEntries(
+            Object.entries(rawValues).filter(
+              ([k, v]: [PropertyKey, Attrs[PropertyKey] | nil]) => v !== nil,
+            ),
+          )
+        }),
+      ) as Observable<Attrs>
+      this.#cachedValue$ = new WeakRef(value)
+    }
+    return value
+  }
+
+  get rawValues(): { [K in keyof Attrs]: Attrs[K] | nil } {
+    let rawValues = this.#cachedRawValues?.deref()
+    if (rawValues === undefined) {
+      rawValues = new TypedProxy<
+        { [K in keyof Attrs]: Attrs[K] | nil },
+        typeof this.attributes
+      >(this.attributes, {
+        get(target, key: keyof Attrs) {
           return target[key]?.rawValue
         },
       })
@@ -79,14 +149,14 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
     return rawValues
   }
 
-  get values(): { [K in keyof Attrs]: Observable<Attrs[K]> } {
+  get values(): { [K in keyof Attrs]: Attrs[K] } {
     let values = this.#cachedValues?.deref()
     if (values === undefined) {
       values = new TypedProxy<
-        { [K in keyof Attrs]: Observable<Attrs[K]> },
+        { [K in keyof Attrs]: Attrs[K] },
         typeof this.attributes
       >(this.attributes, {
-        get(target, key: keyof Attrs): Observable<Attrs[typeof key]> {
+        get(target, key: keyof Attrs) {
           return target[key]?.value
         },
         set(target, key: keyof Attrs, value): boolean {
@@ -99,31 +169,13 @@ export class RxModel<Attrs extends Record<PropertyKey, any>> {
     return values
   }
 
-  get rawValue(): Observable<{ [K in keyof Attrs]: Attrs[K] | nil }> {
-    let rawValue = this.#cachedRawValue?.deref()
-    if (rawValue === undefined) {
-      rawValue = combineLatest(this.rawValues)
-      this.#cachedRawValue = new WeakRef(rawValue)
-    }
-    return rawValue
-  }
-
-  get value(): Observable<Attrs> {
-    let value = this.#cachedValue?.deref()
-    if (value === undefined) {
-      value = combineLatest(this.rawValues).pipe(
-        defaultIfEmpty({}),
-        map((rawValues) => {
-          return Object.fromEntries(
-            Object.entries(rawValues).filter(
-              ([k, v]: [PropertyKey, Attrs[PropertyKey] | nil]) => v !== nil,
-            ),
-          )
-        }),
-      ) as Observable<Attrs>
-      this.#cachedValue = new WeakRef(value)
-    }
-    return value
+  get value(): Attrs {
+    const rawValues = this.rawValues
+    return Object.fromEntries(
+      Reflect.ownKeys(rawValues)
+        .map((key) => [key, rawValues[key as keyof Attrs]])
+        .filter(([, v]) => v !== nil),
+    ) as Attrs
   }
 
   set value(nextValue: Partial<Attrs>) {
